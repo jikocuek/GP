@@ -1,4 +1,4 @@
-# Game Space
+# Game Space (UI ala RedMagic: wallpaper dinamis, rail ikon, tab merah)
 
 Aplikasi Game Space native (Kotlin + Jetpack Compose), landscape, wajib Shizuku.
 

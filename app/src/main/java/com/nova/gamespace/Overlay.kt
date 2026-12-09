@@ -70,7 +70,7 @@ class HudView(c: Context) : View(c) {
     private val value = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 13f * d; typeface = cond }
     private val tagP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 11f * d; typeface = cond; textAlign = Paint.Align.CENTER }
     private val tag = 40f * d; private val cell = 54f * d; private val h = 30f * d; private val cut = 8f * d
-    private val n = 5
+    private val n = 6
 
     override fun onMeasure(w: Int, hh: Int) = setMeasuredDimension((tag + cell * n + 14 * d).toInt(), h.toInt())
 
@@ -87,6 +87,7 @@ class HudView(c: Context) : View(c) {
             Triple("RAM", s?.let { "${it.ramUsed * 100 / it.ramTotal.coerceAtLeast(1)}%" } ?: "--", false),
             Triple("TEMP", s?.let { f1(it.temp) + "°" } ?: "--", (s?.temp ?: 0f) >= 42f),
             Triple("BATT", s?.let { "${it.bat}%" } ?: "--", false),
+            Triple("PING", s?.let { if (it.ping < 0) "--" else "${it.ping}ms" } ?: "--", (s?.ping ?: 0) > 100),
         )
         items.forEachIndexed { i, (l, v, warn) ->
             val x = tag + 12 * d + i * cell

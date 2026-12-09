@@ -60,4 +60,7 @@ object Store {
             .putInt("x.thick", x.thick).putInt("x.gap", x.gap).putInt("x.alpha", x.alpha)
             .putBoolean("x.dot", x.dot).putBoolean("x.outline", x.outline).putInt("x.ox", x.ox).putInt("x.oy", x.oy).apply()
     }
+
+    fun addTime(c: Context, pkg: String, ms: Long) { p(c).edit().putLong("$pkg.ms", time(c, pkg) + ms).apply() }
+    fun time(c: Context, pkg: String) = p(c).getLong("$pkg.ms", 0L)
 }

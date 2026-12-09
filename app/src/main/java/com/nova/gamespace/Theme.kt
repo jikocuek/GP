@@ -14,7 +14,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -26,13 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object C {
-    val bg = Color(0xFF0B0C0F)
-    val panel = Color(0xFF14161B)
-    val panel2 = Color(0xFF1C1F26)
-    val line = Color(0xFF2B2F39)
+    val bg = Color(0xFF07080B)
+    val panel = Color(0xFF16090C)
+    val panel2 = Color(0xFF211014)
+    val line = Color(0xFF3A1A1F)
     val text = Color(0xFFE8EAEE)
     val dim = Color(0xFF8A90A0)
-    val acc = Color(0xFFFF5B2E)
+    val acc = Color(0xFFE5282D)
     val ok = Color(0xFF4ADE80)
 }
 
@@ -42,9 +49,38 @@ val Mono = FontFamily.Monospace
 fun cut(d: Dp = 8.dp) = CutCornerShape(topStart = 0.dp, topEnd = d, bottomEnd = 0.dp, bottomStart = d)
 
 @Composable
-fun Modifier.panel(sel: Boolean = false, d: Dp = 8.dp): Modifier {
+fun Modifier.panel(sel: Boolean = false, d: Dp = 8.dp, depth: Dp = 3.dp): Modifier {
     val bc by animateColorAsState(if (sel) C.acc else C.line, tween(220), label = "pb")
-    return this.clip(cut(d)).background(C.panel).border(1.dp, bc, cut(d))
+    val ex by animateColorAsState(if (sel) Color(0xFF5A0F14) else Color(0xFF05060A), tween(220), label = "pe")
+    val shape = cut(d)
+    return this.drawBehind {
+        val o = shape.createOutline(size, layoutDirection, this)
+        translate(depth.toPx(), depth.toPx()) { drawOutline(o, ex) }
+    }.clip(shape).background(C.panel.copy(alpha = 0.95f)).border(1.dp, bc, shape)
+}
+
+/** Kartu miring 3D mengikuti titik sentuh, lalu memantul kembali. */
+@Composable
+fun Modifier.tilt(max: Float = 8f): Modifier {
+    var tx by remember { mutableFloatStateOf(0f) }
+    var ty by remember { mutableFloatStateOf(0f) }
+    val ax by animateFloatAsState(tx, spring(0.6f, Spring.StiffnessMediumLow), label = "tx")
+    val ay by animateFloatAsState(ty, spring(0.6f, Spring.StiffnessMediumLow), label = "ty")
+    return this.pointerInput(Unit) {
+        awaitEachGesture {
+            val d = awaitFirstDown(requireUnconsumed = false)
+            fun upd(p: Offset) {
+                ty = ((p.x / size.width - 0.5f) * 2f).coerceIn(-1f, 1f) * max
+                tx = -((p.y / size.height - 0.5f) * 2f).coerceIn(-1f, 1f) * max
+            }
+            upd(d.position)
+            do {
+                val e = awaitPointerEvent()
+                e.changes.firstOrNull()?.let { upd(it.position) }
+            } while (e.changes.any { it.pressed })
+            tx = 0f; ty = 0f
+        }
+    }.graphicsLayer { rotationX = ax; rotationY = ay; cameraDistance = 14f * density }
 }
 
 @Composable
@@ -80,7 +116,7 @@ fun Btn(text: String, primary: Boolean = true, enabled: Boolean = true, mod: Mod
             .then(if (primary && enabled) Modifier else Modifier.border(1.dp, C.line, cut()))
             .tap(enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
-    ) { T(text.uppercase(), 12, if (primary && enabled) C.bg else if (enabled) C.text else C.dim, bold = true, ls = 1.1f) }
+    ) { T(text.uppercase(), 12, if (primary && enabled) Color.White else if (enabled) C.text else C.dim, bold = true, ls = 1.1f) }
 }
 
 @Composable
@@ -110,7 +146,7 @@ fun Tog(label: String, on: Boolean, mod: Modifier = Modifier, set: (Boolean) -> 
 @Composable
 fun SegItem(text: String, sel: Boolean, mod: Modifier, onClick: () -> Unit) {
     val bg by animateColorAsState(if (sel) C.acc else C.panel2, tween(220), label = "sg")
-    val fg by animateColorAsState(if (sel) C.bg else C.dim, tween(220), label = "sf")
+    val fg by animateColorAsState(if (sel) Color.White else C.dim, tween(220), label = "sf")
     Box(mod.background(bg).tap(scale = 0.97f, onClick = onClick).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         T(text.uppercase(), 10, fg, bold = true, ls = 1f)
     }

@@ -65,6 +65,7 @@ class SessionService : Service() {
             }
             delay(1500)
         }
+        Store.addTime(app, pkg, System.currentTimeMillis() - start)
         Tuner.restore(this)
         withContext(Dispatchers.Main) { Overlays.hideAll(app) }
         stopSelf()

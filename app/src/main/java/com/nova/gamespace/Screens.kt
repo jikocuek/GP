@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
@@ -52,6 +53,8 @@ fun maxHz(c: Context): Int = runCatching {
 fun appLabel(c: Context, pkg: String): String = runCatching {
     c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
 }.getOrDefault(pkg)
+
+fun dur(ms: Long): String { val m = ms / 60000; return if (m < 60) "${m}m" else "${m / 60}j ${m % 60}m" }
 
 fun ago(t: Long): String {
     if (t <= 0) return "belum pernah"
@@ -98,13 +101,13 @@ fun App() {
         if (Gate.state == SState.READY) withContext(Dispatchers.IO) { Tuner.bootstrap(ctx.applicationContext) }
     }
     Box(
-        Modifier.fillMaxSize().background(C.bg).windowInsetsPadding(WindowInsets.displayCutout)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+        Modifier.fillMaxSize().background(C.bg)
     ) {
+        GridFloor()
         Crossfade(
             targetState = if (!ready) 0 else if (Gate.state == SState.READY) 2 else 1,
             animationSpec = tween(400), label = "root",
-        ) { s -> when (s) { 0 -> Splash(prog, status); 1 -> GateScreen(); else -> Shell() } }
+        ) { s -> when (s) { 0 -> Box(Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(14.dp, 10.dp)) { Splash(prog, status) }; 1 -> Box(Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(14.dp, 10.dp)) { GateScreen() }; else -> Shell() } }
     }
 }
 
@@ -125,10 +128,9 @@ fun Splash(progress: Float, status: String) {
     LaunchedEffect(Unit) { intro.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Row(Modifier.graphicsLayer { alpha = intro.value; translationY = (1f - intro.value) * 20f }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(84.dp)) {
-                Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = rot }) { diamond(1f, C.acc, 3.dp.toPx()) }
-                Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = -rot * 1.6f; alpha = 0.45f }) { diamond(0.72f, C.text, 1.5.dp.toPx()) }
-                Canvas(Modifier.fillMaxSize()) { diamond(0.3f * pulse + 0.1f, C.acc, null) }
+            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = rot; alpha = 0.5f + 0.4f * pulse }) { diamond(1f, C.acc, 2.dp.toPx()) }
+                Gem3D(Modifier.fillMaxSize(0.9f), 6000)
             }
             Spacer(Modifier.width(22.dp))
             Column(Modifier.width(230.dp)) {
@@ -197,40 +199,6 @@ fun GateScreen() {
 }
 
 // ───────────── Shell ─────────────
-@Composable
-fun RailItem(name: String, sel: Boolean, onClick: () -> Unit) {
-    val h by animateDpAsState(if (sel) 22.dp else 0.dp, tween(250), label = "rh")
-    val fg by animateColorAsState(if (sel) C.text else C.dim, tween(250), label = "rf")
-    Box(Modifier.fillMaxWidth().tap(scale = 0.92f, onClick = onClick).padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(h).background(C.acc))
-        T(name, 9, fg, bold = true, ls = 1.1f)
-    }
-}
-
-@Composable
-fun Shell() {
-    var tab by remember { mutableIntStateOf(0) }
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(66.dp).fillMaxHeight().panel().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            T("GS", 20, C.acc, font = Cond)
-            Spacer(Modifier.height(10.dp))
-            listOf("GAME", "BOOST", "MONITOR", "CROSS").forEachIndexed { i, n -> RailItem(n, tab == i) { tab = i } }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(7.dp).background(C.ok))
-            Spacer(Modifier.height(3.dp))
-            T("SHIZUKU", 8, C.dim, bold = true, ls = 0.8f)
-            T(if (Gate.uid == 0) "ROOT" else "ADB", 8, C.ok, bold = true, ls = 0.8f)
-        }
-        Spacer(Modifier.width(10.dp))
-        AnimatedContent(
-            targetState = tab, modifier = Modifier.weight(1f).fillMaxHeight(), label = "tab",
-            transitionSpec = {
-                (fadeIn(tween(260)) + slideInHorizontally(tween(280)) { w -> if (targetState > initialState) w / 14 else -w / 14 }) togetherWith fadeOut(tween(120))
-            },
-        ) { t -> Box(Modifier.fillMaxSize()) { when (t) { 0 -> Games(); 1 -> Boost(); 2 -> Monitor(); else -> CrossScreen() } } }
-    }
-}
-
 // ───────────── Games ─────────────
 @Composable
 fun GameTile(index: Int, sel: Boolean, content: @Composable ColumnScope.() -> Unit, onClick: () -> Unit) {
@@ -239,7 +207,7 @@ fun GameTile(index: Int, sel: Boolean, content: @Composable ColumnScope.() -> Un
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(320, easing = FastOutSlowInEasing), label = "tile")
     Column(
         Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { alpha = a; translationY = (1f - a) * 16f }
-            .panel(sel).tap(onClick = onClick).padding(6.dp),
+            .tilt().panel(sel).tap(onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, content = content,
     )
 }
@@ -298,7 +266,7 @@ fun Detail(pkg: String, onRemove: () -> Unit) {
     fun upd(n: GameCfg) { cfg = n; Store.save(ctx, pkg, n) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var info by remember(pkg) { mutableStateOf("${Store.launches(ctx, pkg)}× main · terakhir ${ago(Store.last(ctx, pkg))}") }
+    var info by remember(pkg) { mutableStateOf("${Store.launches(ctx, pkg)}× · ${dur(Store.time(ctx, pkg))} · ${ago(Store.last(ctx, pkg))}") }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(pkg, 34.dp)
@@ -339,7 +307,7 @@ fun Detail(pkg: String, onRemove: () -> Unit) {
                     val app = ctx.applicationContext
                     withContext(Dispatchers.IO) { Tuner.engage(app, pkg, cfg, maxHz(app)) }
                     Store.touch(app, pkg)
-                    info = "${Store.launches(app, pkg)}× main · terakhir baru saja"
+                    info = "${Store.launches(app, pkg)}× · ${dur(Store.time(app, pkg))} · baru saja"
                     ContextCompat.startForegroundService(ctx, Intent(ctx, SessionService::class.java).putExtra("pkg", pkg).putExtra("hud", cfg.hud).putExtra("cross", cfg.cross))
                     ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { ctx.startActivity(it) }
                     busy = false
@@ -389,7 +357,7 @@ fun Picker(exclude: List<String>, onDismiss: () -> Unit, onPick: (String) -> Uni
 @Composable
 fun Tool(title: String, sub: String, active: Boolean, mod: Modifier, onClick: () -> Unit) {
     val blink by rememberInfiniteTransition(label = "blink").animateFloat(1f, 0.25f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "b")
-    Column(mod.panel(active).tap(onClick = onClick).padding(10.dp)) {
+    Column(mod.tilt(8f).panel(active).tap(onClick = onClick).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (active) { Box(Modifier.size(7.dp).graphicsLayer { alpha = blink }.background(C.acc)); Spacer(Modifier.width(6.dp)) }
             T(title.uppercase(), 11, bold = true, ls = 1f)
@@ -433,16 +401,22 @@ fun Boost() {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tool("Screenshot", "Simpan ke Pictures/GameSpace", false, Modifier.weight(1f)) {
+                Tool("Screenshot", "Ke Pictures", false, Modifier.weight(1f)) {
                     scope.launch {
                         val r = withContext(Dispatchers.IO) { Tools.screenshot() }
                         msg = if (r.ok) "Tersimpan: ${r.out.substringAfterLast('/')}" else "Screenshot gagal"
                     }
                 }
-                Tool(if (Tools.recording) "Stop rekam" else "Rekam layar", "Movies/GameSpace · maks 3 mnt", Tools.recording, Modifier.weight(1f)) {
+                Tool(if (Tools.recording) "Stop rekam" else "Rekam layar", "Maks 3 menit", Tools.recording, Modifier.weight(1f)) {
                     scope.launch {
                         val on = withContext(Dispatchers.IO) { Tools.toggleRec() }
                         msg = if (on) "Merekam…" else "Rekaman disimpan"
+                    }
+                }
+                Tool("Cache", "Semua aplikasi", false, Modifier.weight(1f)) {
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { Sh.run("pm trim-caches 999G").ok }
+                        msg = if (ok) "Cache aplikasi dibersihkan" else "Bersihkan cache gagal"
                     }
                 }
             }
@@ -477,10 +451,10 @@ fun Boost() {
 // ───────────── Monitor ─────────────
 @Composable
 fun Metric(label: String, value: String, unit: String, frac: Float, mod: Modifier) {
-    Column(mod.panel(d = 12.dp).padding(12.dp)) {
+    Column(mod.tilt(6f).panel(d = 12.dp).padding(12.dp)) {
         Label(label)
         Spacer(Modifier.height(6.dp))
-        T(value, 28, mono = true, bold = true)
+        T(value, 24, mono = true, bold = true)
         T(unit, 9, C.dim, mono = true, max = 2)
         Spacer(Modifier.weight(1f))
         SegBar(frac)
@@ -503,6 +477,7 @@ fun Monitor() {
             Metric("Clock", "$mhz", "MHz · maks ${x?.maxMhz ?: 0}", if (x == null || x.maxMhz == 0) 0f else x.mhz.toFloat() / x.maxMhz, Modifier.weight(1f).fillMaxHeight())
             Metric("RAM", f1((x?.ramUsed ?: 0) / 1024f), "GB / ${f1((x?.ramTotal ?: 0) / 1024f)} GB", if (x == null || x.ramTotal == 0) 0f else x.ramUsed.toFloat() / x.ramTotal, Modifier.weight(1f).fillMaxHeight())
             Metric("Baterai", f1(x?.temp ?: 0f), "°C · ${x?.bat ?: 0}%", (x?.temp ?: 0f) / 50f, Modifier.weight(1f).fillMaxHeight())
+            Metric("Ping", if ((x?.ping ?: -1) < 0) "--" else "${x?.ping}", "ms · 8.8.8.8", (x?.ping ?: 0) / 150f, Modifier.weight(1f).fillMaxHeight())
         }
         Spacer(Modifier.height(8.dp))
         Column(Modifier.fillMaxWidth().height(78.dp).panel(d = 12.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
